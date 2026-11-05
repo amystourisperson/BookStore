@@ -4,6 +4,8 @@ import { Analytics } from '@vercel/analytics/next'
 import { Toaster } from 'sonner'
 import './globals.css'
 
+export const dynamic = 'force-dynamic'
+
 // Font Inter cho body text
 const inter = Inter({ 
   subsets: ["latin", "vietnamese"],
