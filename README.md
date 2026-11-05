@@ -550,3 +550,17 @@ Repository hiện chưa khai báo license riêng. Không tự ý phân phối ho
 - Sao chép `bookstore-backend/bookish/src/main/resources/application.properties.example` thành `application.properties`, rồi thiết lập `DB_PASSWORD`, `JWT_SECRET` (ít nhất 32 byte), và các biến SMTP/API nếu cần.
 - Sao chép `bookstore-frontend/.env.example` thành `.env.local`.
 - SQL giữ cấu trúc bảng và danh mục sách; dữ liệu tài khoản, ngân hàng và giao dịch đã được bỏ khỏi bản công khai. Tạo tài khoản mới khi chạy thử.
+
+## Triển khai Railway
+
+Repository có Dockerfile chạy Next.js và Spring Boot cùng một dịch vụ. Giao diện gọi API qua `/api` trên cùng tên miền HTTPS.
+
+1. Tạo một project Railway và thêm MySQL.
+2. Thêm dịch vụ từ repository này, giữ root directory là `/` để dùng Dockerfile.
+3. Trong Variables của dịch vụ web, tham chiếu `MYSQLHOST`, `MYSQLPORT`, `MYSQLDATABASE`, `MYSQLUSER`, `MYSQLPASSWORD` từ dịch vụ MySQL.
+4. Gắn volume tại `/data` nếu cần lưu ảnh tải lên và khóa JWT qua các lần triển khai; hoặc đặt `JWT_SECRET` riêng trong Variables.
+5. Generate Domain cho dịch vụ web. Healthcheck `/api/books` kiểm tra cả giao diện và backend.
+
+Schema và danh mục sách được tạo theo cách idempotent, không xóa dữ liệu hiện có khi khởi động lại. Bản online dùng cơ sở dữ liệu riêng, không kết nối MySQL trên máy cá nhân.
+
+Các tích hợp bên ngoài cần cấu hình riêng: `MAIL_USERNAME`, `MAIL_PASSWORD`, `MAIL_FROM` cho OTP email; `GROQ_API_KEY` cho chatbot. Không ghi các giá trị bí mật vào GitHub.

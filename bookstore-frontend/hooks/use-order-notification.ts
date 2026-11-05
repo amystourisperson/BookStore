@@ -41,7 +41,12 @@ export function useOrderNotification({
 
     const client = new Client({
       // SockJS endpoint — dùng http, @stomp/stompjs tự wrap thành WebSocket
-      webSocketFactory: () => new WebSocket('ws://localhost:8080/ws/websocket'),
+      webSocketFactory: () => {
+        const base = new URL(process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8080', window.location.origin);
+        base.protocol = base.protocol === 'https:' ? 'wss:' : 'ws:';
+        base.pathname = base.pathname.replace(/\/$/, '') + '/ws/websocket';
+        return new WebSocket(base.toString());
+      },
 
       // Tắt debug khi production
       debug: (str) => {

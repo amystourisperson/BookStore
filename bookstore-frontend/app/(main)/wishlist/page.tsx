@@ -18,7 +18,7 @@ function formatPrice(price: number) {
 
 function getImageUrl(image: string) {
   if (!image) return '/placeholder.png';
-  if (image.startsWith('http')) return image;
+  if (image.startsWith('http') || image.startsWith('/')) return image;
   return `${API_BASE_URL}/uploads/${image}`;
 }
 
