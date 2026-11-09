@@ -9,15 +9,6 @@ interface ApiResponse<T> {
   data: T;
 }
 
-// Khớp với LoginResponse.java của backend
-export interface VerifyEmailResponse {
-  token: string;
-  role: 'USER' | 'ADMIN' | 'STAFF';
-  id: number;
-  username: string;
-  avatarUrl: string | null;
-}
-
 async function request<T>(
   endpoint: string,
   options: RequestInit
@@ -36,19 +27,7 @@ async function request<T>(
 }
 
 export const authApi = {
-  verifyEmail: (email: string, code: string) =>
-    request<VerifyEmailResponse>('/auth/verify-email', {
-      method: 'POST',
-      body: JSON.stringify({ email, code }),
-    }),
-
-  resendVerification: (email: string) =>
-    request<void>('/auth/resend-verification', {
-      method: 'POST',
-      body: JSON.stringify({ email }),
-    }),
-
-    forgotPassword: (email: string) =>
+  forgotPassword: (email: string) =>
     request<void>('/auth/forgot-password', {
       method: 'POST',
       body: JSON.stringify({ email }),

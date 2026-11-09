@@ -24,7 +24,6 @@ spring.mail.properties.mail.smtp.starttls.enable=true
 spring.mail.properties.mail.smtp.starttls.required=true
 
 app.mail.from=${MAIL_FROM:BookStore <noreply@example.com>}
-app.verification.code-expiry-minutes=10
 
 # Use a unique local signing secret of at least 32 bytes.
 app.jwt.secret=${JWT_SECRET}

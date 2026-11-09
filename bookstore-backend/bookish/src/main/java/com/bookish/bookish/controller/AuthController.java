@@ -38,7 +38,7 @@ public class AuthController {
         CustomerResponse response = authService.register(request);
         return ApiResponse.<CustomerResponse>builder()
                 .statusCode(200)
-                .message("Đăng ký thành công. Vui lòng kiểm tra email để xác thực tài khoản")
+                .message("Đăng ký thành công. Bạn có thể đăng nhập ngay.")
                 .data(response)
                 .build();
     }
@@ -51,45 +51,6 @@ public class AuthController {
                 .build();
     }
 
-
-
-    @PostMapping("/change-email")
-    public ApiResponse<Void> changeEmail(@RequestBody Map<String, String> body) {
-        String username = body.get("username");
-        String password = body.get("password");
-        String newEmail = body.get("newEmail");
-
-        authService.changeEmailBeforeVerify(username, password, newEmail);
-
-        return ApiResponse.<Void>builder()
-                .statusCode(200)
-                .message("Đã gửi email xác thực đến địa chỉ mới. Vui lòng kiểm tra hộp thư")
-                .build();
-    }
-
-    // VERIFY
-    @PostMapping("/verify-email")
-    public ApiResponse<LoginResponse> verifyEmail(@RequestBody Map<String, String> body) {
-        String email = body.get("email");
-        String code = body.get("code");
-        LoginResponse response = authService.verifyEmail(email, code);
-        return ApiResponse.<LoginResponse>builder()
-                .statusCode(200)
-                .message("Xác thực thành công")
-                .data(response)
-                .build();
-    }
-
-    // RESEND
-    @PostMapping("/resend-verification")
-    public ApiResponse<Void> resendVerification(@RequestBody Map<String, String> body) {
-        String email = body.get("email");
-        authService.resendVerificationCode(email);
-        return ApiResponse.<Void>builder()
-                .statusCode(200)
-                .message("Đã gửi lại mã xác thực")
-                .build();
-    }
 
     @PostMapping("/forgot-password")
     public ApiResponse<Void> forgotPassword(@RequestBody Map<String, String> body) {

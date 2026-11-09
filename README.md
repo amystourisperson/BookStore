@@ -36,8 +36,7 @@ Repository được tổ chức thành hai ứng dụng:
 - Xem sách mới, sách bán chạy, tìm kiếm và lọc theo danh mục/tác giả.
 - Xem chi tiết sách, thông tin tác giả, tồn kho và đánh giá.
 - Đăng ký, đăng nhập, đăng xuất bằng JWT.
-- Xác thực email bằng mã OTP 6 chữ số.
-- Gửi lại OTP và đổi email trước khi xác thực.
+- Đăng ký tài khoản và đăng nhập ngay sau khi tạo.
 - Quên mật khẩu và đặt lại mật khẩu bằng mã gửi qua email.
 - Quản lý hồ sơ, mật khẩu và ảnh đại diện.
 - Thêm, sửa, xóa sản phẩm trong giỏ hàng.
@@ -77,7 +76,7 @@ Repository được tổ chức thành hai ứng dụng:
 - Spring Web MVC, Spring Data JPA, Spring Security, Validation.
 - MySQL Connector/J.
 - JWT bằng JJWT `0.11.5`.
-- Spring Mail để gửi OTP và mã reset mật khẩu.
+- Spring Mail để gửi mã đặt lại mật khẩu.
 - Spring WebSocket.
 - Lombok.
 - Maven Wrapper (`mvnw.cmd` cho Windows).
@@ -110,7 +109,7 @@ Cài đặt các thành phần sau trước khi chạy:
 - `pnpm` vì repository có `pnpm-lock.yaml`.
 - JDK 21.
 - MySQL 8.0 trở lên.
-- Một tài khoản SMTP Gmail có App Password nếu cần đăng ký/xác thực email hoặc reset mật khẩu.
+- Một tài khoản SMTP Gmail có App Password nếu cần đặt lại mật khẩu qua email.
 - Groq API key nếu muốn sử dụng chatbot AI.
 
 Kiểm tra phiên bản:
@@ -221,8 +220,7 @@ Các giá trị mặc định đang được đọc từ `bookstore-backend/book
 | `upload.dir` | Đường dẫn local | Nơi lưu ảnh |
 | `spring.servlet.multipart.max-file-size` | `5MB` | Giới hạn mỗi file |
 | `spring.servlet.multipart.max-request-size` | `5MB` | Giới hạn request upload |
-| `spring.mail.*` | SMTP Gmail | Gửi email OTP/reset |
-| `app.verification.code-expiry-minutes` | `10` | Thời hạn mã xác thực |
+| `spring.mail.*` | SMTP Gmail | Gửi mã đặt lại mật khẩu |
 | `groq.api.key` | Cấu hình cục bộ | Chatbot AI |
 
 ### Frontend
@@ -317,7 +315,7 @@ Các authority đang được sử dụng:
 | `STAFF` | Quản lý sách, tác giả, danh mục, người dùng, đơn hàng, khuyến mãi, đổi trả và báo cáo theo rule backend |
 | `ADMIN` | Toàn bộ phạm vi quản trị |
 
-Đăng ký mới yêu cầu xác thực email. Nếu email chưa được xác thực, login sẽ bị từ chối và người dùng phải nhập OTP gửi qua email.
+Người dùng mới và tài khoản từng chờ xác thực đều có thể đăng nhập bằng tên đăng nhập và mật khẩu. Chức năng đặt lại mật khẩu qua email yêu cầu địa chỉ đã được xác thực trước đây.
 
 ## Danh mục API
 
@@ -327,7 +325,7 @@ Các endpoint dưới đây là các nhóm route được khai báo trong contro
 
 | Nhóm | Base path | Chức năng chính |
 |---|---|---|
-| Auth | `/auth` | Login, register, logout, verify email, resend OTP, đổi email, quên/reset mật khẩu |
+| Auth | `/auth` | Login, register, logout, quên/reset mật khẩu |
 | Sách | `/books` | Danh sách phân trang, sách mới, bán chạy, tìm kiếm, lọc, CRUD quản trị |
 | Tác giả | `/authors` | Danh sách, phân trang, CRUD |
 | Danh mục | `/categories` | Danh sách, phân trang, CRUD |
@@ -414,7 +412,7 @@ Các route frontend đáng chú ý:
 - `/`, `/shop`: trang chủ và cửa hàng.
 - `/book/[id]`, `/author/[name]`: chi tiết sách và tác giả.
 - `/cart`, `/checkout`, `/checkout/success`: giỏ hàng và checkout.
-- `/login`, `/register`, `/verify-otp`, `/forgot-password`, `/reset-password`: xác thực tài khoản.
+- `/login`, `/register`, `/forgot-password`, `/reset-password`: xác thực tài khoản.
 - `/orders/[id]`, `/profile`, `/wishlist`: khu vực cá nhân.
 - `/admin`, `/admin/books`, `/admin/authors`, `/admin/categories`, `/admin/orders`, `/admin/promotions`, `/admin/reports`, `/admin/returns`, `/admin/users`: quản trị.
 
@@ -450,14 +448,11 @@ pnpm build
 
 ## Luồng nghiệp vụ chính
 
-### Đăng ký và xác thực email
+### Đăng ký
 
 1. Frontend gửi thông tin tới `POST /auth/register`.
-2. Backend tạo user với `email_verified=false` và sinh OTP 6 chữ số.
-3. Spring Mail gửi OTP tới email.
-4. Frontend gửi email và OTP tới `POST /auth/verify-email`.
-5. Backend đánh dấu email đã xác thực và trả JWT.
-6. Login của user chưa xác thực bị từ chối.
+2. Backend kiểm tra thông tin, băm mật khẩu và lưu tài khoản.
+3. Frontend chuyển sang trang đăng nhập.
 
 ### Mua hàng
 
@@ -488,7 +483,7 @@ pnpm build
 
 ### Email
 
-Email dùng SMTP Gmail port `587` với STARTTLS. App Password nên được dùng thay cho mật khẩu Gmail chính. Nếu SMTP chưa cấu hình đúng, các luồng register/verify/reset có thể không hoàn tất.
+Email dùng SMTP Gmail port `587` với STARTTLS. App Password nên được dùng thay cho mật khẩu Gmail chính. Chức năng đặt lại mật khẩu qua email cần cấu hình SMTP.
 
 ## Realtime và thanh toán
 
@@ -510,9 +505,7 @@ Email dùng SMTP Gmail port `587` với STARTTLS. App Password nên được dù
 ### Không đăng ký được tài khoản
 
 1. Kiểm tra MySQL có database `bookish` và bảng `users`.
-2. Kiểm tra SMTP username, App Password và STARTTLS.
-3. Kiểm tra log backend có lỗi gửi email hay không.
-4. Kiểm tra email chưa tồn tại trong database.
+2. Kiểm tra tên đăng nhập và email chưa được sử dụng.
 
 ### Ảnh không hiển thị
 
@@ -563,4 +556,4 @@ Repository có Dockerfile chạy Next.js và Spring Boot cùng một dịch vụ
 
 Schema và danh mục sách được tạo theo cách idempotent, không xóa dữ liệu hiện có khi khởi động lại. Bản online dùng cơ sở dữ liệu riêng, không kết nối MySQL trên máy cá nhân.
 
-Các tích hợp bên ngoài cần cấu hình riêng: `MAIL_USERNAME`, `MAIL_PASSWORD`, `MAIL_FROM` cho OTP email; `GROQ_API_KEY` cho chatbot. Không ghi các giá trị bí mật vào GitHub.
+Các tích hợp bên ngoài cần cấu hình riêng: `MAIL_USERNAME`, `MAIL_PASSWORD`, `MAIL_FROM` cho mã đặt lại mật khẩu; `GROQ_API_KEY` cho chatbot. Không ghi các giá trị bí mật vào GitHub.

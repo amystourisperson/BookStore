@@ -41,7 +41,7 @@ public enum ErrorCode {
     CATEGORY_ALREADY_EXISTS(409, "Danh mục với tên này đã tồn tại", HttpStatus.CONFLICT),
 
     //EMAIL
-    EMAIL_NOT_VERIFIED(403, "Email chưa được xác thực. Vui lòng kiểm tra hộp thư", HttpStatus.FORBIDDEN),
+    EMAIL_NOT_VERIFIED(403, "Tài khoản này chưa có email đã xác thực để khôi phục mật khẩu", HttpStatus.FORBIDDEN),
     INVALID_VERIFICATION_TOKEN(400, "Mã xác thực không hợp lệ", HttpStatus.BAD_REQUEST),
     VERIFICATION_TOKEN_EXPIRED(400, "Mã xác thực đã hết hạn", HttpStatus.BAD_REQUEST),
     EMAIL_ALREADY_VERIFIED(409, "Email này đã được xác thực", HttpStatus.CONFLICT),

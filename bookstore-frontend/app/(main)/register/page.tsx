@@ -65,11 +65,12 @@ export default function RegisterPage() {
 
   const onSubmit = async (data: RegisterForm) => {
     const result = await registerUser(data.username, data.email, data.password);
-    if (result.success) { 
-  toast.success(result.message); 
-  router.push(`/verify-otp?email=${encodeURIComponent(data.email)}`);
-}
-    else toast.error(result.message);
+    if (result.success) {
+      toast.success(result.message);
+      router.replace('/login');
+    } else {
+      toast.error(result.message);
+    }
   };
 
   return (

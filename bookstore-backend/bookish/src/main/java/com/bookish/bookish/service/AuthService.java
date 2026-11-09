@@ -7,7 +7,6 @@ import com.bookish.bookish.exception.AppException;
 import com.bookish.bookish.exception.ErrorCode;
 import com.bookish.bookish.repository.UserRepository;
 import com.bookish.bookish.security.JwtUtil;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import com.bookish.bookish.dto.request.RegisterRequest;
@@ -24,9 +23,6 @@ public class AuthService {
     private final JwtUtil jwtUtil;
     private final PasswordEncoder passwordEncoder;
     private final EmailService emailService;
-
-    @Value("${app.verification.code-expiry-minutes:10}")
-    private long codeExpiryMinutes;
 
     public AuthService(UserRepository userRepository,
                        JwtUtil jwtUtil,
@@ -45,7 +41,7 @@ public class AuthService {
     }
 
     // =========================================================
-    //  LOGIN — chặn nếu chưa verify email
+    //  LOGIN
     // =========================================================
     public LoginResponse login(LoginRequest request) {
         User user = userRepository
@@ -56,16 +52,12 @@ public class AuthService {
             throw new AppException(ErrorCode.INVALID_LOGIN);
         }
 
-        if (Boolean.FALSE.equals(user.getEmailVerified())) {
-            throw new AppException(ErrorCode.EMAIL_NOT_VERIFIED);
-        }
-
         String token = jwtUtil.generateToken(user.getUsername(), user.getRole(), user.getId());
         return new LoginResponse(token, user.getRole(), user.getId(), user.getUsername(), user.getAvatarUrl());
     }
 
     // =========================================================
-    //  REGISTER — tạo user + sinh mã 6 số + gửi mail
+    //  REGISTER
     // =========================================================
     public CustomerResponse register(RegisterRequest request) {
         if (userRepository.existsByUsername(request.getUsername())) {
@@ -75,104 +67,15 @@ public class AuthService {
             throw new AppException(ErrorCode.EMAIL_EXISTED);
         }
 
-        String code = generateVerificationCode();
-
         User user = new User();
         user.setUsername(request.getUsername());
         user.setEmail(request.getEmail());
         user.setPassword(passwordEncoder.encode(request.getPassword()));
         user.setRole(Role.USER);
-        user.setEmailVerified(false);
-        user.setVerificationCode(code);
-        user.setVerificationCodeExpiry(LocalDateTime.now().plusMinutes(codeExpiryMinutes));
         userRepository.save(user);
-
-        emailService.sendVerificationCode(user.getEmail(), user.getUsername(), code);
 
         return UserMapper.toCustomerResponse(user);
     }
-
-    //  VERIFY — nhận email + code, trả JWT để auto-login
-    public LoginResponse verifyEmail(String email, String code) {
-        User user = userRepository.findByEmail(email)
-                .orElseThrow(() -> new AppException(ErrorCode.USER_NOT_FOUND));
-
-        if (Boolean.TRUE.equals(user.getEmailVerified())) {
-            throw new AppException(ErrorCode.EMAIL_ALREADY_VERIFIED);
-        }
-
-        if (user.getVerificationCode() == null || !user.getVerificationCode().equals(code)) {
-            throw new AppException(ErrorCode.INVALID_VERIFICATION_CODE);
-        }
-
-        if (user.getVerificationCodeExpiry() == null
-                || user.getVerificationCodeExpiry().isBefore(LocalDateTime.now())) {
-            throw new AppException(ErrorCode.VERIFICATION_CODE_EXPIRED);
-        }
-
-        user.setEmailVerified(true);
-        user.setVerificationCode(null);
-        user.setVerificationCodeExpiry(null);
-        userRepository.save(user);
-
-        // Auto-login: sinh JWT
-        String jwt = jwtUtil.generateToken(user.getUsername(), user.getRole(), user.getId());
-        return new LoginResponse(jwt, user.getRole(), user.getId(), user.getUsername(), user.getAvatarUrl());
-    }
-
-
-    //  RESEND — sinh mã mới và gửi lại
-    public void resendVerificationCode(String email) {
-        User user = userRepository.findByEmail(email)
-                .orElseThrow(() -> new AppException(ErrorCode.USER_NOT_FOUND));
-
-        if (Boolean.TRUE.equals(user.getEmailVerified())) {
-            throw new AppException(ErrorCode.EMAIL_ALREADY_VERIFIED);
-        }
-
-        String newCode = generateVerificationCode();
-        user.setVerificationCode(newCode);
-        user.setVerificationCodeExpiry(LocalDateTime.now().plusMinutes(codeExpiryMinutes));
-        userRepository.save(user);
-
-        emailService.sendVerificationCode(user.getEmail(), user.getUsername(), newCode);
-    }
-
-
-    //  CHANGE EMAIL BEFORE VERIFY — đổi email khi login bị chặn
-
-    public void changeEmailBeforeVerify(String username, String password, String newEmail) {
-        // 1. Verify user/password để tránh người lạ đổi email người khác
-        User user = userRepository.findByUsername(username)
-                .orElseThrow(() -> new AppException(ErrorCode.INVALID_LOGIN));
-
-        if (!passwordEncoder.matches(password, user.getPassword())) {
-            throw new AppException(ErrorCode.INVALID_LOGIN);
-        }
-
-        // 2. Chỉ cho đổi khi chưa verify
-        if (Boolean.TRUE.equals(user.getEmailVerified())) {
-            throw new AppException(ErrorCode.EMAIL_ALREADY_VERIFIED);
-        }
-
-        // 3. Email mới không được trùng với user khác
-        userRepository.findByEmail(newEmail).ifPresent(existing -> {
-            if (!existing.getId().equals(user.getId())) {
-                throw new AppException(ErrorCode.EMAIL_EXISTED);
-            }
-        });
-
-        // 4. Update email + sinh mã mới
-        String newCode = generateVerificationCode();
-        user.setEmail(newEmail);
-        user.setVerificationCode(newCode);
-        user.setVerificationCodeExpiry(LocalDateTime.now().plusMinutes(codeExpiryMinutes));
-        userRepository.save(user);
-
-        // 5. Gửi mã mới tới email mới
-        emailService.sendVerificationCode(newEmail, user.getUsername(), newCode);
-    }
-
 
 //  FORGOT PASSWORD — sinh mã 6 số gửi mail
 
@@ -181,7 +84,7 @@ public class AuthService {
                 .orElseThrow(() -> new AppException(ErrorCode.USER_NOT_FOUND));
 
         // Yêu cầu user phải verify email rồi mới được reset
-        if (Boolean.FALSE.equals(user.getEmailVerified())) {
+        if (!Boolean.TRUE.equals(user.getEmailVerified())) {
             throw new AppException(ErrorCode.EMAIL_NOT_VERIFIED);
         }
 
@@ -201,7 +104,9 @@ public class AuthService {
         User user = userRepository.findByEmail(email)
                 .orElseThrow(() -> new AppException(ErrorCode.USER_NOT_FOUND));
 
-        if (user.getVerificationCode() == null || !user.getVerificationCode().equals(code)) {
+        if (!Boolean.TRUE.equals(user.getEmailVerified())
+                || user.getVerificationCode() == null
+                || !user.getVerificationCode().equals(code)) {
             throw new AppException(ErrorCode.INVALID_RESET_CODE);
         }
 
