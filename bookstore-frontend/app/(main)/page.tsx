@@ -277,13 +277,13 @@ export default function HomePage() {
                 Sách Bán Chạy
               </h2>
               <p className="mt-2 text-[16px]" style={{ color: '#6e6e73' }}>
-                Được bạn đọc yêu thích và chọn mua nhiều nhất
+                {loading ? 'Đang tải sách bán chạy...' : bestsellerBooks.length > 0 ? 'Được bạn đọc yêu thích và chọn mua nhiều nhất' : 'Chưa có xếp hạng bán chạy để hiển thị. Khám phá sách mới gợi ý.'}
               </p>
             </div>
 
             {loading ? <BookSkeleton /> : (
               <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-5">
-                {bestsellerBooks.map((book, index) => (
+                {(bestsellerBooks.length > 0 ? bestsellerBooks : featuredBooks).map((book, index) => (
                   <BookCard key={book.id} book={book} index={index} />
                 ))}
               </div>
@@ -291,13 +291,13 @@ export default function HomePage() {
 
             <div className="mt-10 text-center">
               <Link
-                href="/shop?filter=bestseller"
+                href="/shop"
                 className="inline-flex items-center gap-2 px-7 py-3 rounded-full text-[15px] font-medium transition-all"
                 style={{ color: '#0071e3', border: '1.5px solid #0071e3', background: 'transparent' }}
                 onMouseEnter={(e) => { (e.currentTarget as HTMLElement).style.background = '#0071e3'; (e.currentTarget as HTMLElement).style.color = '#fff'; }}
                 onMouseLeave={(e) => { (e.currentTarget as HTMLElement).style.background = 'transparent'; (e.currentTarget as HTMLElement).style.color = '#0071e3'; }}
               >
-                Xem sách bán chạy <ArrowRight className="h-4 w-4" />
+                Xem tất cả sách <ArrowRight className="h-4 w-4" />
               </Link>
             </div>
           </motion.div>
