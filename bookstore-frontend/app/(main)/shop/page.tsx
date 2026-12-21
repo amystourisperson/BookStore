@@ -198,7 +198,7 @@ function ShopContent() {
     const load = async () => {
       try {
         const data = await bookApi.getActivePaged({
-          page: currentcurren 1,
+          page: currentPage - 1,
           size: PAGE_SIZE,
           keyword: urlQuery || undefined,
           categoryId: selectedCategoryId,
