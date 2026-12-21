@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useMemo, useEffect, useCallback, Suspense } from 'react';
+import { useState, useMemo, useEffect, Suspense } from 'react';
 import { useSearchParams, useRouter } from 'next/navigation';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Search, SlidersHorizontal, X, Grid3X3, LayoutList } from 'lucide-react';
@@ -119,6 +119,7 @@ function ShopContent() {
 
   const [books, setBooks] = useState<Book[]>([]);
   const [loading, setLoading] = useState(true);
+  const [bookError, setBookError] = useState(false);
   const [sortBy, setSortBy] = useState('default');
   const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid');
   const [isFilterOpen, setIsFilterOpen] = useState(false);
@@ -132,32 +133,44 @@ function ShopContent() {
 
   useEffect(() => {
     const API = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8080';
-    (async () => {
+    let cancelled = false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let attempts = 0;
+    const load = async () => {
       try {
         const res = await fetch(`${API}/categories`);
+        if (!res.ok) throw new Error('Categories unavailable');
         const json = await res.json();
-        const cats = json.data ?? json; // ApiResponse wrapper hoặc mảng trực tiếp
-        setApiCategories((cats as any[]).map((c: any) => ({
+        const cats = json.data ?? json;
+        if (!Array.isArray(cats)) throw new Error('Invalid categories');
+        if (cancelled) return;
+        setApiCategories(cats.map((c: any) => ({
           id: c.categoryId ?? c.id,
           slug: toSlug(c.name),
           name: c.name,
         })));
+        setCatLoading(false);
       } catch {
-        // Fallback: load sách rồi trích danh mục
         try {
           const all = await bookApi.getAll();
           const map = new Map<string, string>();
           all.forEach((b) => (b.categories ?? []).forEach((n) => {
             if (n && n.trim()) map.set(toSlug(n), n.trim());
           }));
+          if (cancelled) return;
           setApiCategories(Array.from(map.entries()).map(([slug, name]) => ({ slug, name })));
-        } catch { /* empty */ }
-      } finally {
-        setCatLoading(false);
+          setCatLoading(false);
+        } catch {
+          if (cancelled) return;
+          if (++attempts < 48) timer = setTimeout(load, 5000);
+          else setCatLoading(false);
+        }
       }
-    })();
+    };
+    load();
+    return () => { cancelled = true; if (timer) clearTimeout(timer); };
   }, []);
-
+  
   // Tìm categoryId từ slug
   const selectedCategoryId = useMemo(() => {
     if (!urlCategory) return undefined;
@@ -175,30 +188,44 @@ function ShopContent() {
   }, [sortBy]);
 
   // Fetch sách phân trang từ server
-  const fetchBooks = useCallback(async () => {
+  useEffect(() => {
+    let cancelled = false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let attempts = 0;
     setLoading(true);
-    try {
-      const data = await bookApi.getActivePaged({
-        page: currentPage - 1, // API 0-based, UI 1-based
-        size: PAGE_SIZE,
-        keyword: urlQuery || undefined,
-        categoryId: selectedCategoryId,
-        sort: apiSort,
-      });
-      setBooks(data.content.map(mapToBook));
-      setTotalPages(data.totalPages);
-      setTotalElements(data.totalElements);
-    } catch {
-      setBooks([]);
-      setTotalPages(0);
-      setTotalElements(0);
-    } finally {
-      setLoading(false);
-    }
-  }, [currentPage, urlQuery, selectedCategoryId, apiSort]);
-
-  useEffect(() => { fetchBooks(); }, [fetchBooks]);
-
+    setBookError(false);
+    if (urlCategory && catLoading) return;
+    const load = async () => {
+      try {
+        const data = await bookApi.getActivePaged({
+          page: currentcurren 1,
+          size: PAGE_SIZE,
+          keyword: urlQuery || undefined,
+          categoryId: selectedCategoryId,
+          sort: apiSort,
+        });
+        if (cancelled) return;
+        setBooks(data.content.map(mapToBook));
+        setTotalPages(data.totalPages);
+        setTotalElements(data.totalElements);
+        setLoading(false);
+      } catch {
+        if (cancelled) return;
+        if (++attempts < 48) {
+          timer = setTimeout(load, 5000);
+        } else {
+          setBooks([]);
+          setTotalPages(0);
+          setTotalElements(0);
+          setBookError(true);
+          setLoading(false);
+        }
+      }
+    };
+    load();
+    return () => { cancelled = true; if (timer) clearTimeout(timer); };
+  }, [currentPage, urlQuery, selectedCategoryId, apiSort, urlCategory, catLoading]);
+  
   // Reset page khi đổi filter/sort
   useEffect(() => { setCurrentPage(1); }, [urlQuery, urlCategory, sortBy]);
 
@@ -299,6 +326,7 @@ function ShopContent() {
             )}
 
             {/* Books */}
+            {loading && 'Đang tải sách. Trang sẽ tự thử lại trong khi máy chủ khởi động.'}
             {loading ? (
               <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-4">
                 {[...Array(8)].map((_, i) => (
@@ -309,7 +337,7 @@ function ShopContent() {
                   </div>
                 ))}
               </div>
-            ) : books.length > 0 ? (
+            ) : bookError ? 'Không tải được sách. Vui lòng tải lại trang.' : books.length > 0 ? (
               <AnimatePresence mode="wait">
                 <motion.div key={`books-${currentPage}`} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
                   className={viewMode === 'grid' ? 'grid grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-4 md:gap-5' : 'space-y-3'}>
