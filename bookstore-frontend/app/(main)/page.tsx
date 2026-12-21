@@ -179,20 +179,41 @@ export default function HomePage() {
   const [bestsellerBooks, setBestsellerBooks] = useState<Book[]>([]);
   const [loading, setLoading] = useState(true);
   const [email, setEmail] = useState('');
+  const [loadError, setLoadError] = useState(false);
 
   useEffect(() => {
-    Promise.all([
-      bookApi.getNewest(5),
-      bookApi.getTopSelling(5),
-    ])
-      .then(([newest, topSelling]) => {
-        setFeaturedBooks(newest.map(mapToBook));
-        setBestsellerBooks(topSelling.map(mapToBook));
-      })
-      .catch(() => {})
-      .finally(() => setLoading(false));
+    let cancelled = false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let attempts = 0;
+    setLoading(true);
+    setLoadError(false);
+    const load = () => {
+      Promise.all([
+        bookApi.getNewest(5),
+        bookApi.getTopSelling(5),
+        ])
+        .then(([newest, topSelling]) => {
+          if (cancelled) return;
+          setFeaturedBooks(newest.map(mapToBook));
+          setBestsellerBooks(topSelling.map(mapToBook));
+          setLoading(false);
+        })
+        .catch(() => {
+          if (cancelled) return;
+          if (++attempts < 48) {
+            timer = setTimeout(load, 5000);
+          } else {
+            setLoadError(true);
+            setLoading(false);
+          }
+        });
+    };
+    load();
+    return () => {
+      cancelled = true;
+      if (timer) clearTimeout(timer);
+    };
   }, []);
-
   return (
     <div style={{ background: '#f5f5f7' }}>
 
@@ -228,7 +249,8 @@ export default function HomePage() {
                 Những cuốn sách mới nhất vừa ra mắt
               </p>
             </div>
-
+            {loading && 'Đang tải sách. Trang sẽ tự thử lại trong khi máy chủ khởi động.'}
+            {loadError && 'Không tải được sách. Vui lòng tải lại trang để thử lại.'}
             {loading ? <BookSkeleton /> : (
               <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-5">
                 {featuredBooks.map((book, index) => (
@@ -277,7 +299,7 @@ export default function HomePage() {
                 Sách Bán Chạy
               </h2>
               <p className="mt-2 text-[16px]" style={{ color: '#6e6e73' }}>
-                {loading ? 'Đang tải sách bán chạy...' : bestsellerBooks.length > 0 ? 'Được bạn đọc yêu thích và chọn mua nhiều nhất' : 'Chưa có xếp hạng bán chạy để hiển thị. Khám phá sách mới gợi ý.'}
+                {loading ? 'Đang tải sách bán chạy...' : loadError ? 'Không tải được sách. Vui lòng tải lại trang.' : bestsellerBooks.length > 0 ? 'Được bạn đọc yêu thích và chọn mua nhiều nhất' : 'Chưa có xếp hạng bán chạy để hiển thị. Khám phá sách mới gợi ý.'}
               </p>
             </div>
 
